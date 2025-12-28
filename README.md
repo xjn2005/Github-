@@ -1,5 +1,11 @@
 # GitHub年度报告生成器
 
+![GitHub](https://img.shields.io/github/license/xjn2005/Github-Annual-Report?style=for-the-badge) ![Languages](https://img.shields.io/github/languages/top/xjn2005/Github-Annual-Report?style=for-the-badge) ![Release](https://img.shields.io/github/release/xjn2005/Github-Annual-Report?style=for-the-badge)
+
+
+
+
+
 一个基于Flask的Web应用，用于生成GitHub用户的年度报告，展示用户的仓库统计数据和编程语言使用情况。
 
 ## 功能特性
