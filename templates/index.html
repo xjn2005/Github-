@@ -1,0 +1,302 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>GitHub年度报告</title>
+    <link rel="stylesheet" href="https://stackpath.bootstrapcdn.com/bootstrap/4.5.2/css/bootstrap.min.css">
+    <script src="https://cdn.plot.ly/plotly-2.25.1.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/echarts@5.4.3/dist/echarts.min.js"></script>
+    <style>
+        .chart {
+            margin: 20px 0;
+            height: 500px;
+            width: 100%;
+            min-height: 450px;
+            box-sizing: border-box;
+        }
+        .loading-spinner {
+            display: inline-block;
+            width: 20px;
+            height: 20px;
+            border: 3px solid rgba(0,0,0,.1);
+            border-radius: 50%;
+            border-top-color: #007bff;
+            animation: spin 1s ease-in-out infinite;
+        }
+        @keyframes spin {
+            to { transform: rotate(360deg); }
+        }
+        .report-section {
+            margin: 20px 0;
+            padding: 15px;
+            border: 1px solid #e0e0e0;
+            border-radius: 5px;
+            background-color: #f8f9fa;
+        }
+        .report-title {
+            font-size: 28px;
+            font-weight: bold;
+            margin-bottom: 20px;
+            color: #2c3e50;
+            text-align: center;
+        }
+        .report-subtitle {
+            font-size: 22px;
+            font-weight: bold;
+            margin: 20px 0 10px 0;
+            color: #34495e;
+            border-bottom: 2px solid #3498db;
+            padding-bottom: 5px;
+        }
+        .report-section-title {
+            font-size: 18px;
+            font-weight: bold;
+            margin: 15px 0 8px 0;
+            color: #7f8c8d;
+        }
+        .report-paragraph {
+            font-size: 16px;
+            line-height: 1.6;
+            margin: 5px 0;
+            color: #333;
+        }
+        .report-bold {
+            font-size: 16px;
+            font-weight: bold;
+            margin: 10px 0;
+            color: #2c3e50;
+        }
+        .report-list {
+            margin: 10px 0 10px 20px;
+            padding-left: 20px;
+        }
+        .report-list-item {
+            font-size: 16px;
+            line-height: 1.6;
+            margin: 3px 0;
+            color: #333;
+        }
+        .report-content {
+            font-size: 16px;
+            line-height: 1.6;
+        }
+    </style>
+</head>
+<body>
+    <div class="container mt-5">
+        <h1 class="text-center">GitHub年度报告</h1>
+        <p class="text-center">输入GitHub用户名，生成个性化年度报告。</p>
+        <div class="alert alert-warning text-center">
+            <strong>重要提示：</strong>GitHub API有速率限制，请提供API令牌以确保报告生成成功！
+        </div>
+        
+        <div class="row justify-content-center">
+            <div class="col-md-6">
+                <form id="report-form" class="mb-4">
+                    <div class="form-group">
+                        <label for="github-username">GitHub用户名</label>
+                        <input type="text" id="github-username" class="form-control" placeholder="请输入GitHub用户名" required>
+                    </div>
+                    <div class="form-group">
+                        <label for="github-token">GitHub API令牌（可选，避免速率限制）</label>
+                        <input type="password" id="github-token" class="form-control" placeholder="请输入GitHub API令牌">
+                        <small class="form-text text-muted">您可以在GitHub设置中生成一个个人访问令牌。</small>
+                    </div>
+                    <div class="text-center">
+                        <button type="submit" id="generate-report-btn" class="btn btn-primary">
+                            <span id="btn-text">生成报告</span>
+                            <span id="btn-spinner" class="loading-spinner" style="display: none;"></span>
+                        </button>
+                    </div>
+                </form>
+            </div>
+        </div>
+        
+        <div id="report-container" class="mt-5" style="display: none;">
+            <div id="loading-message" class="text-center mb-4">
+                <h3>报告生成中...</h3>
+                <p>正在获取GitHub数据并生成分析报告，请稍候...</p>
+            </div>
+            <div id="report-content" class="report-section" style="display: none;"></div>
+            <div id="charts-container"></div>
+        </div>
+    </div>
+
+    <script>
+        document.getElementById("report-form").onsubmit = function(event) {
+            event.preventDefault(); // 阻止表单默认提交行为
+            
+            const username = document.getElementById("github-username").value;
+            const token = document.getElementById("github-token").value;
+            
+            // 显示加载状态
+            document.getElementById("btn-text").textContent = "生成中...";
+            document.getElementById("btn-spinner").style.display = "inline-block";
+            document.getElementById("generate-report-btn").disabled = true;
+            document.getElementById("report-container").style.display = "block";
+            document.getElementById("loading-message").style.display = "block";
+            document.getElementById("report-content").style.display = "none";
+            document.getElementById("charts-container").innerHTML = ""; // 清空之前的图表
+            
+            // 发送请求到服务器
+            const url = '/generate_report?username=' + encodeURIComponent(username) + '&token=' + encodeURIComponent(token);
+            console.log('发送请求到:', url);
+            
+            fetch(url)
+                .then(response => {
+                    console.log('响应状态:', response.status);
+                    console.log('响应头:', response.headers);
+                    return response.json();
+                })
+                .then(data => {
+                    console.log('响应数据:', data);
+                    // 处理报告内容，转换为HTML格式
+                    const reportHTML = formatReport(data.report);
+                    document.getElementById("report-content").innerHTML = reportHTML;
+                    
+                    // 隐藏加载消息，显示报告内容
+                    document.getElementById("loading-message").style.display = "none";
+                    document.getElementById("report-content").style.display = "block";
+                    
+                    // 生成图表
+                    generateCharts(data.charts);
+                })
+                .catch(error => {
+                    console.error('请求失败:', error);
+                    document.getElementById("loading-message").style.display = "none";
+                    document.getElementById("report-content").style.display = "block";
+                    document.getElementById("report-content").innerHTML = "<p>报告生成失败，请稍后再试。</p><p>错误信息：" + error.message + "</p>";
+                })
+                .finally(() => {
+                    // 恢复按钮状态
+                    document.getElementById("btn-text").textContent = "生成报告";
+                    document.getElementById("btn-spinner").style.display = "none";
+                    document.getElementById("generate-report-btn").disabled = false;
+                });
+        };
+
+        function formatReport(report) {
+            // 将Markdown格式的报告转换为HTML格式
+            let html = '';
+            let inList = false;
+            
+            report.split('\n').forEach(line => {
+                if (line.startsWith('# ')) {
+                    // 标题1
+                    if (inList) {
+                        html += '</ul>';
+                        inList = false;
+                    }
+                    html += '<h1 class="report-title">' + line.substring(2) + '</h1>';
+                } else if (line.startsWith('## ')) {
+                    // 标题2
+                    if (inList) {
+                        html += '</ul>';
+                        inList = false;
+                    }
+                    html += '<h2 class="report-subtitle">' + line.substring(3) + '</h2>';
+                } else if (line.startsWith('### ')) {
+                    // 标题3
+                    if (inList) {
+                        html += '</ul>';
+                        inList = false;
+                    }
+                    html += '<h3 class="report-section-title">' + line.substring(4) + '</h3>';
+                } else if (line.startsWith('- ')) {
+                    // 列表项
+                    if (!inList) {
+                        html += '<ul class="report-list">';
+                        inList = true;
+                    }
+                    html += '<li class="report-list-item">' + line.substring(2) + '</li>';
+                } else if (line.startsWith('**') && line.endsWith('**')) {
+                    // 加粗文本
+                    if (inList) {
+                        html += '</ul>';
+                        inList = false;
+                    }
+                    html += '<p class="report-bold">' + line.substring(2, line.length - 2) + '</p>';
+                } else if (line.trim() === '') {
+                    // 空行
+                    if (inList) {
+                        html += '</ul>';
+                        inList = false;
+                    }
+                    html += '<br>';
+                } else {
+                    // 普通文本
+                    if (inList) {
+                        html += '</ul>';
+                        inList = false;
+                    }
+                    html += '<p class="report-paragraph">' + line + '</p>';
+                }
+            });
+            
+            // 关闭未结束的列表
+            if (inList) {
+                html += '</ul>';
+            }
+            
+            return html;
+        }
+
+        function generateCharts(chartsData) {
+            chartsData.forEach((chartData, index) => {
+                const chartContainer = document.createElement('div');
+                chartContainer.className = 'mb-5';
+                document.getElementById("charts-container").appendChild(chartContainer);
+                
+                if (chartData.type === 'image') {
+                    // 处理Seaborn生成的静态图片
+                    const imgElement = document.createElement('img');
+                    imgElement.src = 'data:image/png;base64,' + chartData.data;
+                    imgElement.className = 'img-fluid rounded shadow';
+                    imgElement.style.width = '100%';
+                    imgElement.style.height = 'auto';
+                    chartContainer.appendChild(imgElement);
+                } else if (chartData.type === 'pyecharts') {
+                    // 处理Pyecharts生成的交互式图表
+                    const chartDiv = document.createElement('div');
+                    chartDiv.className = 'chart';
+                    chartDiv.id = 'chart-' + index;
+                    chartContainer.appendChild(chartDiv);
+                    
+                    // 使用ECharts渲染Pyecharts图表
+                    const myChart = echarts.init(chartDiv);
+                    const option = JSON.parse(chartData.data);
+                    myChart.setOption(option);
+                    
+                    // 响应式调整
+                    window.addEventListener('resize', function() {
+                        myChart.resize();
+                    });
+                } else if (chartData.data && chartData.layout) {
+                    // 兼容旧的Plotly图表
+                    const chartDiv = document.createElement('div');
+                    chartDiv.className = 'chart';
+                    chartDiv.id = 'chart-' + index;
+                    chartContainer.appendChild(chartDiv);
+                    
+                    // 优化图表布局
+                    chartData.layout.width = '100%';
+                    chartData.layout.height = 400;
+                    chartData.layout.autosize = true;
+                    
+                    Plotly.newPlot(chartDiv, chartData.data, chartData.layout);
+                }
+            });
+        }
+        
+        // 页面加载时，根据URL参数自动填充表单
+        window.onload = function() {
+            const urlParams = new URLSearchParams(window.location.search);
+            const username = urlParams.get('username');
+            if (username) {
+                document.getElementById('github-username').value = username;
+            }
+        };
+    </script>
+</body>
+</html>
